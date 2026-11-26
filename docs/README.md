@@ -155,7 +155,16 @@ Pentru HistGradientBoosting pe testul final, scorurile sunt: **accuracy 0,665**,
 
 Baseline-ul are accuracy **0,731**, dar recall și F1 egale cu zero: prezicând mereu clasa majoritară obține multe răspunsuri corecte fără să detecteze apariții pozitive. De aceea, accuracy nu trebuie interpretată singură.
 
-Rezultatele descriu o singură etapă istorică din sezonul 2023/24. Ele nu reprezintă prognoze pentru meciuri viitoare și nu măsoară probabilitatea ca un jucător să fie selectat sau să joace.
+## Limitări și interpretare
+
+- Ținta reunește golurile, assisturile și șuturile pe poartă într-o singură etichetă. Nu surprinde toate formele de creație ofensivă, precum pasele-cheie, progresia mingii sau ocaziile create.
+- Adversarul este reprezentat prin identitatea echipei și forma sa istorică la goluri și șuturi pe poartă primite. Aceste caracteristici nu surprind complet forța defensivă; nu includ, de exemplu, xG/xGA, pressingul sau componența apărării.
+- `expected_minutes_pre_match` este media minutelor jucate anterior. Nu folosește primul unsprezece confirmat și nu estimează separat probabilitatea ca jucătorul să intre pe teren.
+- FBref conține aici doar jucătorii cu minute jucate. Predicția este condiționată de apariția jucătorului și nu acoperă lotul complet ori lista jucătorilor care vor fi selectați.
+- Transfermarkt conține absențe raportate, nu fișe medicale complete. Potrivirea acoperă 85,5% dintre aparițiile FBref, iar lipsa unui raport nu confirmă că jucătorul era apt. Fișierele nu oferă momentul publicării raportului, deci nu se poate confirma că informația era disponibilă public înaintea meciului.
+- Setul acoperă numai sezonul 2023/24. Testarea este cronologică, dar are loc în același sezon; generalizarea la alt sezon sau la alte competiții nu a fost măsurată.
+- Predicțiile din fișierele procesate sunt evaluări retrospective pentru 17 aprilie – 2 iunie 2024, nu prognoze pentru meciuri viitoare.
+- Probabilitățile sunt evaluate prin ROC AUC și average precision, dar calibrarea lor nu este verificată separat. Ele sunt scoruri utile pentru compararea aparițiilor, nu garanții că, de exemplu, o valoare de 0,70 corespunde unei frecvențe reale de 70%.
 
 ## Rulare
 
