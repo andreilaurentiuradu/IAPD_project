@@ -59,6 +59,10 @@ python3 -m pip install -r requirements.txt
 
 Deschide `extraction/data_scraper.ipynb` si ruleaza celulele de sus in jos. Daca un fisier sau o pagina nu exista deja local, notebookul are nevoie de acces la internet pentru a o descarca.
 
-## Player performance modeling
+## Modelarea performantei jucatorilor
 
-TODO: completeaza descrierea notebookului de modelare, a predictorilor si a evaluarii dupa stabilizarea si validarea fluxului. Fisierele existente in `data/processed/` trebuie regenerate sau confirmate inainte de a documenta rezultate.
+Notebookul `notebooks/player_performance_modeling.ipynb` construieste o tinta binara pentru fiecare aparitie jucator–meci si foloseste istoricul anterior al jucatorului, inclusiv mediile si ratele per 90 de minute din ultimele 5, 10 si 20 de aparitii si din tot istoricul anterior, forma anterioara a echipei si adversarului, zilele de la ultima aparitie, varsta, competitia si indicatorii Transfermarkt disponibili anterior meciului. Istoricul jucatorului foloseste ID-ul Transfermarkt sau o cheie de rezerva care separa numele dupa nationalitate, competitie si echipa.
+
+Comparatia include un reper bazat pe prevalenta clasei, regresie logistica, Random Forest, Extra Trees si HistGradientBoosting. Selectia modelului foloseste validare cronologica expansiva pe datele anterioare, iar pragul pentru clasa 0/1 este ales din predictiile out-of-fold din dezvoltare pentru a maximiza F1; ultimele 20% dintre zilele de meci sunt evaluate in cinci blocuri walk-forward succesive. Fiecare bloc este prezis folosind rezultatele cunoscute pana in ziua precedenta. Predictiile sunt salvate pentru fiecare aparitie jucator–meci in `data/processed/test_predictions.csv`; seria agregata pe zile se afla in `data/processed/walk_forward_daily_summary.csv`, alaturi de metricile pe model, fold si competitie.
+
+Evaluarea acopera date ulterioare din sezonul 2023/24. Estimeaza performanta jucatorilor pentru care exista minute jucate, nu lotul complet disponibil inaintea meciului sau primul unsprezece confirmat.
