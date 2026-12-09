@@ -43,7 +43,8 @@ def main() -> None:
         if not source.strip():
             continue
         print(f"Running code cell {cell_number}...", flush=True)
-        exec(compile(source, f"{notebook_path.name}:cell-{cell_number}", "exec"), namespace)
+        # Executing the project's own notebook cells is the purpose of this runner.
+        exec(compile(source, f"{notebook_path.name}:cell-{cell_number}", "exec"), namespace)  # noqa: S102
 
     print("Modeling and error analysis completed.", flush=True)
 

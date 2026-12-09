@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import argparse
 from pathlib import Path
 
 import numpy as np
@@ -16,7 +15,6 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
-
 
 REQUIRED_COLUMNS = {
     "league",
@@ -41,7 +39,7 @@ def _metrics(frame: pd.DataFrame) -> dict[str, float | int]:
     tn, fp, fn, tp = confusion_matrix(actual, predicted, labels=[0, 1]).ravel()
     roc_auc = roc_auc_score(actual, probability) if np.unique(actual).size == 2 else np.nan
     return {
-        "rows": int(len(frame)),
+        "rows": len(frame),
         "actual_positive": int(actual.sum()),
         "predicted_positive": int(predicted.sum()),
         "true_positive": int(tp),
@@ -141,7 +139,7 @@ def run_error_analysis(
         mean_probability = float(group["predicted_probability"].mean())
         probability_rows.append({
             "probability_band": str(band),
-            "rows": int(len(group)),
+            "rows": len(group),
             "mean_predicted_probability": mean_probability,
             "observed_positive_rate": observed_rate,
             "calibration_gap": observed_rate - mean_probability,
