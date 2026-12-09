@@ -1,177 +1,215 @@
-# IAPD — Predicția performanței ofensive a jucătorilor
+# IAPD - Predictia performantei ofensive a jucatorilor
 
-Proiectul analizează aparițiile jucătorilor în meciuri de fotbal și estimează dacă un jucător va avea cel puțin o contribuție ofensivă. Fluxul folosește statistici FBref, istoricul absențelor Transfermarkt și validare cronologică.
+Proiectul analizeaza aparitiile jucatorilor in meciuri de fotbal si estimeaza daca un jucator va avea cel putin o contributie ofensiva. Fluxul foloseste statistici FBref, istoricul absentelor Transfermarkt si validare cronologica.
 
-## Fișierele proiectului
+## Fisierele proiectului
 
 ```text
 .
-├── data/
-│   ├── raw/
-│   │   ├── fbref/
-│   │   │   └── fbref_player_match_stats.csv
-│   │   └── transfermarkt/
-│   │       ├── player_injuries.csv
-│   │       ├── player_profiles.csv
-│   │       └── transfermarkt_player_injury_histories.csv
-│   ├── processed/
-│   │   ├── competition_metrics.csv
-│   │   ├── model_comparison.csv
-│   │   ├── test_predictions.csv
-│   │   ├── walk_forward_daily_summary.csv
-│   │   └── walk_forward_fold_metrics.csv
-│   └── cache/                         # cache local, ignorat de Git
-├── docs/
-│   ├── README.md
-│   └── phase1_iapd.pptx               # document de prezentare; nu este folosit la modelare
-├── extraction/
-│   └── data_scraper.ipynb
-├── notebooks/
-│   └── player_performance_modeling.ipynb
-├── Description.txt
-├── requirements.txt
-└── README.md
+|-- README.md
+|-- Description.txt
+|-- requirements.txt
+|-- extraction/
+|   `-- data_scraper.ipynb
+|-- analysis/
+|   |-- player_performance_modeling.ipynb
+|   |-- run_modeling.py
+|   `-- error_analysis.py
+|-- data/
+|   |-- raw/
+|   |   |-- fbref/fbref_player_match_stats.csv
+|   |   `-- transfermarkt/{player_injuries,player_profiles,transfermarkt_player_injury_histories}.csv
+|   `-- processed/{model_dataset.csv.gz,model_comparison,test_predictions,walk_forward_*,competition_metrics,error_analysis_*,ablation_transfermarkt}.csv
+`-- docs/
+    |-- README.md
+    |-- phase1_iapd.pptx
+    `-- final_report.docx / final_report.pdf
 ```
 
-### Rolul fișierelor
+### Rolul fisierelor
 
-- `extraction/data_scraper.ipynb` descarcă și pregătește statisticile FBref și fișierele Transfermarkt. Rulează-l când vrei să refaci sau să actualizezi datele brute.
-- `notebooks/player_performance_modeling.ipynb` citește fișierele din `data/raw/`, construiește caracteristicile pre-meci, compară modelele și scrie rezultatele în `data/processed/`.
-- `data/processed/test_predictions.csv` conține predicții individuale pentru fiecare apariție jucător–meci din perioada de test.
-- `data/processed/walk_forward_daily_summary.csv` grupează rezultatele și probabilitățile selectate pe zile de meci.
-- `data/processed/model_comparison.csv` conține mediile de validare și metricile testului final pentru fiecare model.
-- `data/processed/walk_forward_fold_metrics.csv` păstrează metricile fiecărui model pentru fiecare fold cronologic de validare.
-- `data/processed/competition_metrics.csv` prezintă rezultatele modelului selectat, grupate pe competiție.
+- `extraction/data_scraper.ipynb` descarca si pregateste statisticile FBref si fisierele Transfermarkt. Ruleaza-l cand vrei sa refaci sau sa actualizezi datele brute.
+- `analysis/player_performance_modeling.ipynb` citeste fisierele din `data/raw/`, construieste caracteristicile pre-meci, compara modelele, analizeaza erorile, ruleaza ablatia Transfermarkt si scrie rezultatele in `data/processed/`.
+- `analysis/run_modeling.py` ruleaza celulele notebookului in ordine din terminal; notebookul ramane sursa principala a fluxului.
+- `analysis/error_analysis.py` genereaza analizele erorilor din predictiile walk-forward.
+- `data/processed/model_dataset.csv.gz` este setul final de modelare: 62.439 aparitii, identificatori, tinta si cele 94 de caracteristici numerice pre-meci. Cele 326 de coloane one-hot (competitie, echipa, adversar) se reconstruiesc din `league`, `team` si `opponent`.
+- `data/processed/test_predictions.csv` contine predictii individuale pentru fiecare aparitie jucator-meci din perioada de test.
+- `data/processed/walk_forward_daily_summary.csv` grupeaza rezultatele si probabilitatile selectate pe zile de meci.
+- `data/processed/model_comparison.csv` contine mediile de validare si metricile testului final pentru fiecare model.
+- `data/processed/walk_forward_fold_metrics.csv` pastreaza metricile fiecarui model pentru fiecare fold cronologic de validare.
+- `data/processed/competition_metrics.csv` prezinta rezultatele modelului selectat, grupate pe competitie.
+- `data/processed/error_analysis_overall.csv` rezuma matricea de confuzie si metricile erorilor pentru modelul selectat.
+- `data/processed/error_analysis_by_competition.csv` si `error_analysis_by_block.csv` compara erorile pe competitie si in timp.
+- `data/processed/error_analysis_probability_bins.csv` compara probabilitatea prezisa cu rata pozitiva observata pe intervale.
+- `data/processed/error_cases.csv` listeaza toate aparitiile clasificate gresit, inclusiv tipul erorii si contextul meciului.
+- `data/processed/ablation_transfermarkt.csv` compara modelul selectat cu si fara cei 4 indicatori Transfermarkt.
 
-Fișierele din `data/processed/` sunt rezultate derivate și pot fi regenerate prin rularea notebookului de modelare. Cache-ul local nu este necesar pentru antrenare dacă fișierele brute există deja.
+Fisierele din `data/processed/` sunt rezultate derivate si pot fi regenerate prin rularea notebookului de modelare. Cache-ul local nu este necesar pentru antrenare daca fisierele brute exista deja.
 
-## Date și perioadă
+## Date si perioada
 
 ### FBref
 
-`data/raw/fbref/fbref_player_match_stats.csv` are **66.731 de rânduri**, **30 de coloane**, **2.163 de meciuri**, **4.118 nume de jucători**, **159 de echipe** și **8 competiții**. Acoperă sezonul **2023/24**, între **11 august 2023 și 2 iunie 2024**: Premier League, La Liga, Ligue 1, Bundesliga, Serie A, Champions League, Europa League și Conference League.
+`data/raw/fbref/fbref_player_match_stats.csv` are **66.731 de randuri**, **30 de coloane**, **2.163 de meciuri**, **4.118 nume de jucatori**, **159 de echipe** si **8 competitii**. Acopera sezonul **2023/24**, intre **11 august 2023 si 2 iunie 2024**: Premier League, La Liga, Ligue 1, Bundesliga, Serie A, Champions League, Europa League si Conference League.
 
-Un rând brut corespunde statisticilor unui jucător într-un meci. `game_id` identifică meciul; `league` identifică competiția; `team` identifică echipa jucătorului. Statisticile sportive includ minute, goluri, assisturi, șuturi, șuturi pe poartă, centrări și cartonașe.
+Un rand brut corespunde statisticilor unui jucator intr-un meci. `game_id` identifica meciul; `league` identifica competitia; `team` identifica echipa jucatorului. Statisticile sportive includ minute, goluri, assisturi, suturi, suturi pe poarta, centrari si cartonase.
 
 ### Transfermarkt
 
-Fișierele provin din repository-ul public [football-datasets](https://github.com/salimt/football-datasets) și conțin:
+Sursa auxiliara provine din compilatia publica [football-datasets](https://github.com/salimt/football-datasets); setul principal al proiectului ramane cel extras direct din FBref. Fisierele contin:
 
-- `player_injuries.csv`: **143.195 de rânduri**, câmpuri despre intervalul și motivul absenței;
-- `player_profiles.csv`: **92.671 de profiluri**, inclusiv ID-uri, nume și aliasuri;
-- `transfermarkt_player_injury_histories.csv`: **143.195 de rânduri**, istoricul absențelor îmbogățit cu informații de profil.
+- `player_injuries.csv`: **143.195 de randuri**, campuri despre intervalul si motivul absentei;
+- `player_profiles.csv`: **92.671 de profiluri**, inclusiv ID-uri, nume si aliasuri;
+- `transfermarkt_player_injury_histories.csv`: **143.195 de randuri**, istoricul absentelor imbogatit cu informatii de profil.
 
-Potrivirea prin nume și aliasuri acoperă 85,5% dintre aparițiile FBref. Istoricul jucătorului folosește ID-ul Transfermarkt când există; pentru cazurile fără ID, cheia de rezervă include numele, naționalitatea, competiția și echipa, pentru a reduce amestecarea omonimelor. Indicatorii medicali folosesc doar evenimente datate înaintea meciului. În datele curente, 0,36% dintre apariții au o absență Transfermarkt raportată ca activă anterior meciului. Faptul că nu apare o absență în sursă nu confirmă că jucătorul era apt.
+Potrivirea prin nume si aliasuri acopera 85,5% dintre aparitiile FBref. Istoricul jucatorului foloseste ID-ul Transfermarkt cand exista; pentru cazurile fara ID, cheia de rezerva include numele, nationalitatea, competitia si echipa, pentru a reduce amestecarea omonimelor. Indicatorii medicali folosesc doar evenimente datate inaintea meciului. In datele curente, 0,36% dintre aparitii au o absenta Transfermarkt raportata ca activa anterior meciului. Faptul ca nu apare o absenta in sursa nu confirma ca jucatorul era apt.
 
-## Ținta, relații și caracteristici
+**Ablatie.** Fara cei 4 indicatori de absenta (`injury_history_matched`, `reported_absence_active_pre_match`, `reported_absences_last_365d`, `days_since_last_reported_absence_end`), HistGradientBoosting obtine AP medie in validare 0,497 (fata de 0,499) si AP pe test 0,534 (diferenta sub 0,001); ROC AUC pe test este 0,755 fata de 0,754. Rezultatele nu depind deci de sursa auxiliara. ID-ul Transfermarkt ramane folosit doar pentru a separa omonimele in cheia istoricului jucatorului.
+
+## Tinta, relatii si caracteristici
 
 ### Ce prezice modelul
 
-Ținta este `high_offensive_performance`:
+Tinta este `high_offensive_performance`:
 
-- `1` dacă jucătorul înscrie **sau** oferă assist **sau** are cel puțin un șut pe poartă în acel meci;
-- `0` dacă nu se întâmplă niciuna dintre acestea.
+- `1` daca jucatorul inscrie **sau** ofera assist **sau** are cel putin un sut pe poarta in acel meci;
+- `0` daca nu se intampla niciuna dintre acestea.
 
-Ținta pozitivă apare în aproximativ **26,7%** dintre aparițiile utilizabile. Modelul prezice performanța pentru jucătorii cu minute jucate în înregistrările FBref. Nu prezice lotul complet, primul unsprezece sau probabilitatea ca un jucător să intre pe teren.
+Tinta pozitiva apare in aproximativ **26,7%** dintre aparitiile utilizabile. Modelul prezice performanta pentru jucatorii cu minute jucate in inregistrarile FBref. Nu prezice lotul complet, primul unsprezece sau probabilitatea ca un jucator sa intre pe teren.
 
-### Cum se leagă datele
+### Cum se leaga datele
 
-- `game_id` și `team` identifică cele două echipe ale unui meci; din această pereche se deduce `opponent`.
-- `league` păstrează contextul competiției, iar echipa și adversarul sunt incluse și ca variabile categoriale.
-- Profilurile Transfermarkt leagă numele FBref de ID-uri; intervalele de absență sunt transformate în indicatori valabili înainte de data meciului.
-- Statisticile echipei și ale adversarului se agregă la nivel de meci. Caracteristicile de formă folosesc numai zile anterioare, pentru a nu include rezultatul meciului prezis.
+- `game_id` si `team` identifica cele doua echipe ale unui meci; din aceasta pereche se deduce `opponent`.
+- `league` pastreaza contextul competitiei, iar echipa si adversarul sunt incluse si ca variabile categoriale.
+- Profilurile Transfermarkt leaga numele FBref de ID-uri; intervalele de absenta sunt transformate in indicatori valabili inainte de data meciului.
+- Statisticile echipei si ale adversarului se agrega la nivel de meci. Caracteristicile de forma folosesc numai zile anterioare, pentru a nu include rezultatul meciului prezis.
 
 ### Caracteristici pre-meci
 
-Notebookul construiește **420 de caracteristici pre-meci** pentru setul actual. Numărul poate varia dacă se schimbă echipele sau datele categoriale. Principalele grupuri sunt:
+Notebookul construieste **420 de caracteristici pre-meci** pentru setul actual. Numarul poate varia daca se schimba echipele sau datele categoriale. Principalele grupuri sunt:
 
-- **Istoricul jucătorului:** medii și sume pentru toate aparițiile anterioare; medii pentru ultimele 5, 10 și 20 de apariții; rate per 90 de minute pentru goluri, assisturi și șuturi pe poartă; rata istorică a țintei pozitive.
-- **Disponibilitate și ritm:** media minutelor jucate anterior (`expected_minutes_pre_match`), zilele de la ultima apariție și vârsta.
-- **Forma echipei și a adversarului:** medii anterioare pentru goluri și șuturi pe poartă create și primite, calculate pe ultimele 5, 10 și 20 de zile de joc relevante și pe istoricul disponibil.
-- **Contextul meciului:** competiție, echipă, adversar și indicatori Transfermarkt precum existența unui profil potrivit, absențe raportate active înainte de meci, numărul absențelor raportate în ultimele 365 de zile și timpul de la ultima absență încheiată.
+- **Istoricul jucatorului:** medii si sume pentru toate aparitiile anterioare; medii pentru ultimele 5, 10 si 20 de aparitii; rate per 90 de minute pentru goluri, assisturi si suturi pe poarta; rata istorica a tintei pozitive.
+- **Disponibilitate si ritm:** media minutelor jucate anterior (`expected_minutes_pre_match`), zilele de la ultima aparitie si varsta.
+- **Forma echipei si a adversarului:** medii anterioare pentru goluri si suturi pe poarta create si primite, calculate pe ultimele 5, 10 si 20 de zile de joc relevante si pe istoricul disponibil.
+- **Contextul meciului:** competitie, echipa, adversar si indicatori Transfermarkt precum existenta unui profil potrivit, absente raportate active inainte de meci, numarul absentelor raportate in ultimele 365 de zile si timpul de la ultima absenta incheiata.
 
-Pentru statisticile jucătorului, `shift(1)` exclude apariția prezisă din toate mediile și sumele. În cazul formei echipei, meciurile din aceeași zi sunt grupate, iar valorile zilei curente nu intră în caracteristici.
+Pentru statisticile jucatorului, `shift(1)` exclude aparitia prezisa din toate mediile si sumele. In cazul formei echipei, meciurile din aceeasi zi sunt grupate, iar valorile zilei curente nu intra in caracteristici.
 
 ## Modele
 
-| Model | Rol în comparație |
+| Model | Rol in comparatie |
 |---|---|
-| Baseline de prevalență | Reper simplu bazat pe frecvența clasei; verifică dacă modelele învață un semnal util. |
-| Regresie logistică | Model liniar, cu imputarea valorilor lipsă și standardizarea caracteristicilor. |
-| Random Forest | Ansamblu de arbori care poate surprinde praguri și interacțiuni neliniare. |
+| Baseline de prevalenta | Reper simplu bazat pe frecventa clasei; verifica daca modelele invata un semnal util. |
+| Regresie logistica | Model liniar, cu imputarea valorilor lipsa si standardizarea caracteristicilor. |
+| Random Forest | Ansamblu de arbori care poate surprinde praguri si interactiuni neliniare. |
 | Extra Trees | Ansamblu de arbori cu alegeri mai aleatorii ale pragurilor. |
-| HistGradientBoosting | Arbori adăugați succesiv pentru a corecta erorile modelelor anterioare. |
+| HistGradientBoosting | Arbori adaugati succesiv pentru a corecta erorile modelelor anterioare. |
 
-Modelele de clasificare folosesc ponderare pentru dezechilibrul claselor. Selecția modelului folosește **average precision medie în validarea cronologică**. Pentru modelele antrenate, pragul etichetei 0/1 se alege din predicțiile out-of-fold ale perioadei de dezvoltare, maximizând F1; baseline-ul păstrează pragul 0,50. Testul final nu este folosit pentru alegerea modelului sau a pragului.
+Modelele de clasificare folosesc ponderare pentru dezechilibrul claselor. Selectia modelului foloseste **average precision medie in validarea cronologica**. Pentru modelele antrenate, pragul etichetei 0/1 se alege din predictiile out-of-fold ale perioadei de dezvoltare, maximizand F1; baseline-ul pastreaza pragul 0,50. Testul final nu este folosit pentru alegerea modelului sau a pragului.
 
-## Perioade și volume folosite
+## Analiza erorilor
 
-După filtrarea aparițiilor fără minute, eliminarea unui rând duplicat pentru același jucător–echipă–meci și calcularea istoricului pre-meci, rămân **62.439 de rânduri utilizabile** și **220 de zile distincte**: **52.943** pentru dezvoltare și **9.496** pentru testul final.
+Analiza foloseste predictiile modelului selectat pe testul walk-forward, fara sa antreneze sau sa aleaga pragul pe acele rezultate. Raportul general si gruparile pe competitie si bloc temporal includ TP/TN/FP/FN, rata totala de eroare, false-positive rate, false-negative rate, accuracy, precision, recall, F1, ROC AUC si average precision. Intervalele de probabilitate compara probabilitatea medie cu rata pozitiva observata. Cazurile gresite sunt separate in false positive si false negative si ordonate dupa probabilitatea prezisa. Notebookul afiseaza matricea de confuzie, curba de calibrare pe intervale si ratele false-positive / false-negative pe competitie.
 
-| Set | Perioadă | Zile | Rânduri jucător–meci |
+Pe test, la pragul 0,47: 1.842 TP, 4.474 TN, 2.468 FP si 712 FN. Modelul prezice pozitiv 4.310 aparitii, fata de 2.554 pozitive reale, deci pragul favorizeaza recall-ul. In toate cele 10 intervale de probabilitate rata observata este sub probabilitatea medie prezisa (probabilitati supraestimate). Competitiile UEFA au cele mai mari rate false-positive, dar si cele mai mici esantioane.
+
+## Perioade si volume folosite
+
+Dupa filtrarea aparitiilor fara minute, eliminarea unui rand duplicat pentru acelasi jucator-echipa-meci si calcularea istoricului pre-meci, raman **62.439 de randuri utilizabile** si **220 de zile distincte**: **52.943** pentru dezvoltare si **9.496** pentru testul final.
+
+| Set | Perioada | Zile | Randuri jucator-meci |
 |---|---|---:|---:|
-| Dezvoltare | 18 aug. 2023 – 16 apr. 2024 | 176 | 52.943 |
-| Test final | 17 apr. 2024 – 2 iun. 2024 | 44 | 9.496 |
+| Dezvoltare | 18 aug. 2023 - 16 apr. 2024 | 176 | 52.943 |
+| Test final | 17 apr. 2024 - 2 iun. 2024 | 44 | 9.496 |
 
-Dezvoltarea folosește 4 fold-uri cu fereastră expansivă: fiecare fold antrenează pe zilele anterioare și validează pe un interval ulterior. Meciurile din aceeași zi rămân împreună.
+Dezvoltarea foloseste 4 fold-uri cu fereastra expansiva: fiecare fold antreneaza pe zilele anterioare si valideaza pe un interval ulterior. Meciurile din aceeasi zi raman impreuna.
 
 | Fold | Perioada de antrenare | Perioada de validare |
 |---:|---|---|
-| 1 | 18 aug. – 21 oct. 2023 | 22 oct. – 9 dec. 2023 |
-| 2 | 18 aug. – 9 dec. 2023 | 10 dec. 2023 – 20 ian. 2024 |
-| 3 | 18 aug. 2023 – 20 ian. 2024 | 21 ian. – 1 mar. 2024 |
-| 4 | 18 aug. 2023 – 1 mar. 2024 | 2 mar. – 16 apr. 2024 |
+| 1 | 18 aug. - 21 oct. 2023 | 22 oct. - 9 dec. 2023 |
+| 2 | 18 aug. - 9 dec. 2023 | 10 dec. 2023 - 20 ian. 2024 |
+| 3 | 18 aug. 2023 - 20 ian. 2024 | 21 ian. - 1 mar. 2024 |
+| 4 | 18 aug. 2023 - 1 mar. 2024 | 2 mar. - 16 apr. 2024 |
 
-Testul final se parcurge în 5 blocuri consecutive. La începutul fiecărui bloc, modelele se reantrenează cu toate datele cunoscute până în ziua anterioară; după încheierea unui bloc, rezultatele lui intră în istoricul pentru următorul.
+Testul final se parcurge in 5 blocuri consecutive. La inceputul fiecarui bloc, modelele se reantreneaza cu toate datele cunoscute pana in ziua anterioara; dupa incheierea unui bloc, rezultatele lui intra in istoricul pentru urmatorul.
 
-| Bloc | Perioadă prezisă | Rânduri test |
+| Bloc | Perioada prezisa | Randuri test |
 |---:|---|---:|
-| 1 | 17–25 apr. 2024 | 1.986 |
-| 2 | 26 apr. – 4 mai 2024 | 2.466 |
-| 3 | 5–13 mai 2024 | 2.271 |
-| 4 | 14–23 mai 2024 | 2.020 |
-| 5 | 24 mai – 2 iun. 2024 | 753 |
+| 1 | 17-25 apr. 2024 | 1.986 |
+| 2 | 26 apr. - 4 mai 2024 | 2.466 |
+| 3 | 5-13 mai 2024 | 2.271 |
+| 4 | 14-23 mai 2024 | 2.020 |
+| 5 | 24 mai - 2 iun. 2024 | 753 |
 
-## Metrici și rezultate curente
+## Metrici si rezultate curente
 
-`model_comparison.csv` arată average precision medie pe cele 4 fold-uri și average precision pe testul final:
+`model_comparison.csv` arata average precision medie pe cele 4 fold-uri si average precision pe testul final:
 
-| Model | AP medie în validare | AP test final | Prag 0/1 | Selectat |
+| Model | AP medie in validare | AP test final | Prag 0/1 | Selectat |
 |---|---:|---:|---:|:---:|
 | HistGradientBoosting | 0,499 | 0,534 | 0,47 | Da |
 | Extra Trees | 0,497 | 0,521 | 0,41 | Nu |
 | Random Forest | 0,495 | 0,523 | 0,42 | Nu |
-| Regresie logistică | 0,489 | 0,527 | 0,48 | Nu |
-| Baseline de prevalență | 0,267 | 0,267 | 0,50 | Nu |
+| Regresie logistica | 0,489 | 0,527 | 0,48 | Nu |
+| Baseline de prevalenta | 0,267 | 0,267 | 0,50 | Nu |
 
-Pentru HistGradientBoosting pe testul final, scorurile sunt: **accuracy 0,665**, **precision 0,427**, **recall 0,721**, **F1 0,537**, **ROC AUC 0,754** și **average precision 0,534**. Pragul ales din dezvoltare este 0,47.
+Pentru HistGradientBoosting pe testul final, scorurile sunt: **accuracy 0,665**, **precision 0,427**, **recall 0,721**, **F1 0,537**, **ROC AUC 0,754** si **average precision 0,534**. Pragul ales din dezvoltare este 0,47.
 
-- **Accuracy:** proporția tuturor etichetelor prezise corect.
-- **Precision:** proporția predicțiilor pozitive care au fost pozitive în realitate.
-- **Recall:** proporția aparițiilor pozitive reale pe care modelul le identifică.
-- **F1:** echilibrul dintre precision și recall.
-- **ROC AUC:** cât de bine ordonează modelul cazurile pozitive înaintea celor negative, pentru praguri diferite.
-- **Average precision (AP):** sumar al curbei precision–recall; este criteriul de selecție deoarece clasa pozitivă este minoritară.
+- **Accuracy:** proportia tuturor etichetelor prezise corect.
+- **Precision:** proportia predictiilor pozitive care au fost pozitive in realitate.
+- **Recall:** proportia aparitiilor pozitive reale pe care modelul le identifica.
+- **F1:** echilibrul dintre precision si recall.
+- **ROC AUC:** cat de bine ordoneaza modelul cazurile pozitive inaintea celor negative, pentru praguri diferite.
+- **Average precision (AP):** sumar al curbei precision-recall; este criteriul de selectie deoarece clasa pozitiva este minoritara.
 
-Baseline-ul are accuracy **0,731**, dar recall și F1 egale cu zero: prezicând mereu clasa majoritară obține multe răspunsuri corecte fără să detecteze apariții pozitive. De aceea, accuracy nu trebuie interpretată singură.
+Baseline-ul are accuracy **0,731**, dar recall si F1 egale cu zero: prezicand mereu clasa majoritara obtine multe raspunsuri corecte fara sa detecteze aparitii pozitive. De aceea, accuracy nu trebuie interpretata singura.
 
-## Limitări și interpretare
+## Limitari si interpretare
 
-- Ținta reunește golurile, assisturile și șuturile pe poartă într-o singură etichetă. Nu surprinde toate formele de creație ofensivă, precum pasele-cheie, progresia mingii sau ocaziile create.
-- Adversarul este reprezentat prin identitatea echipei și forma sa istorică la goluri și șuturi pe poartă primite. Aceste caracteristici nu surprind complet forța defensivă; nu includ, de exemplu, xG/xGA, pressingul sau componența apărării.
-- `expected_minutes_pre_match` este media minutelor jucate anterior. Nu folosește primul unsprezece confirmat și nu estimează separat probabilitatea ca jucătorul să intre pe teren.
-- FBref conține aici doar jucătorii cu minute jucate. Predicția este condiționată de apariția jucătorului și nu acoperă lotul complet ori lista jucătorilor care vor fi selectați.
-- Transfermarkt conține absențe raportate, nu fișe medicale complete. Potrivirea acoperă 85,5% dintre aparițiile FBref, iar lipsa unui raport nu confirmă că jucătorul era apt. Fișierele nu oferă momentul publicării raportului, deci nu se poate confirma că informația era disponibilă public înaintea meciului.
-- Setul acoperă numai sezonul 2023/24. Testarea este cronologică, dar are loc în același sezon; generalizarea la alt sezon sau la alte competiții nu a fost măsurată.
-- Predicțiile din fișierele procesate sunt evaluări retrospective pentru 17 aprilie – 2 iunie 2024, nu prognoze pentru meciuri viitoare.
-- Probabilitățile sunt evaluate prin ROC AUC și average precision, dar calibrarea lor nu este verificată separat. Ele sunt scoruri utile pentru compararea aparițiilor, nu garanții că, de exemplu, o valoare de 0,70 corespunde unei frecvențe reale de 70%.
+- Tinta reuneste golurile, assisturile si suturile pe poarta intr-o singura eticheta. Nu surprinde toate formele de creatie ofensiva, precum pasele-cheie, progresia mingii sau ocaziile create.
+- Adversarul este reprezentat prin identitatea echipei si forma sa istorica la goluri si suturi pe poarta primite. Aceste caracteristici nu surprind complet forta defensiva; nu includ, de exemplu, xG/xGA, pressingul sau componenta apararii.
+- `expected_minutes_pre_match` este media minutelor jucate anterior. Nu foloseste primul unsprezece confirmat si nu estimeaza separat probabilitatea ca jucatorul sa intre pe teren.
+- FBref contine aici doar jucatorii cu minute jucate. Predictia este conditionata de aparitia jucatorului si nu acopera lotul complet ori lista jucatorilor care vor fi selectati.
+- Transfermarkt contine absente raportate, nu fise medicale complete. Potrivirea acopera 85,5% dintre aparitiile FBref, iar lipsa unui raport nu confirma ca jucatorul era apt. Fisierele nu ofera momentul publicarii raportului, deci nu se poate confirma ca informatia era disponibila public inaintea meciului.
+- Setul acopera numai sezonul 2023/24. Testarea este cronologica, dar are loc in acelasi sezon; generalizarea la alt sezon sau la alte competitii nu a fost masurata.
+- Predictiile din fisierele procesate sunt evaluari retrospective pentru 17 aprilie - 2 iunie 2024, nu prognoze pentru meciuri viitoare.
+- Probabilitatile sunt evaluate prin ROC AUC si average precision, dar calibrarea lor nu este verificata separat. Ele sunt scoruri utile pentru compararea aparitiilor, nu garantii ca, de exemplu, o valoare de 0,70 corespunde unei frecvente reale de 70%.
 
 ## Rulare
 
-Instalează dependențele din rădăcina proiectului:
+Instaleaza dependentele din radacina proiectului:
 
 ```bash
 python3 -m pip install -r requirements.txt
 ```
 
+Pentru a rula modelarea, analiza erorilor si ablatia cap-coada (aproximativ 5 minute), din radacina proiectului:
 
+```bash
+python analysis/run_modeling.py
+```
+
+Daca predictiile exista deja si vrei sa refaci doar rapoartele de erori:
+
+```bash
+python analysis/error_analysis.py
+```
+
+Pentru executie interactiva, deschide `analysis/player_performance_modeling.ipynb` cu kernelul din `.venv` si ruleaza toate celulele in ordine. Rezultatele sunt deterministe (`random_state=42`).
+
+Refacerea extragerii (`extraction/data_scraper.ipynb`) nu este necesara pentru modelare. Prima rulare completa dureaza cateva ore, deoarece `soccerdata` citeste FBref printr-un browser Chrome automatizat, cu o pauza de ~7 secunde intre cereri; paginile raman in `data/cache/` (ignorat de git).
+
+
+
+
+## Livrabile si cerinte pe faze
+
+- **Faza 0:** scopul, descrierea proiectului si sursele sunt documentate in `README.md`, `Description.txt` si in acest document.
+- **Faza 1:** set extras din surse online, cu 66.731 randuri brute si 30 de coloane (prag: 1.000+ randuri, 10+ caracteristici); colectarea, descriptivele, EDA si doua metode planificate (regresie logistica, Random Forest) sunt prezentate in `docs/phase1_iapd.pptx`.
+- **Faza 2:** EDA, comparatia a cinci modele, rezultate temporale, analiza erorilor si ablatia sunt in notebook, CSV-urile procesate si raport. Livrabile: `docs/final_report.docx` si `docs/final_report.pdf` (structura de articol, maximum 10 pagini).
+- **Structura GitHub:** crawling/preprocesare in `extraction/`, modelare in `analysis/`, date brute si setul final in `data/`, prezentarea Fazei 1 si raportul in `docs/`.
+- **Sursa datelor:** setul principal este extras de proiect din rapoartele de meci FBref; istoricul Transfermarkt este o compilatie publica folosita doar ca supliment, iar ablatia arata ca rezultatele nu depind de el.
+
+## Metoda corelatiilor
+
+`extraction/data_scraper.ipynb` foloseste Spearman pentru matricea generala si afiseaza Pearson si Spearman pentru diagrama suturi-suturi pe poarta. `analysis/player_performance_modeling.ipynb` foloseste Pearson in matricea generala deoarece apeleaza `DataFrame.corr()` fara metoda specificata. Corelatiile sunt descriptive si nu implica o relatie cauzala.

@@ -1,0 +1,2 @@
+﻿selected_model,decision_threshold,rows,actual_positive,predicted_positive,true_positive,true_negative,false_positive,false_negative,error_rate,false_positive_rate,false_negative_rate,accuracy,precision,recall,f1,roc_auc,average_precision
+HistGradientBoosting,0.47000000000000003,9496,2554,4310,1842,4474,2468,712,0.33487784330244313,0.355517142033996,0.278778386844166,0.6651221566975569,0.4273781902552204,0.721221613155834,0.5367132867132867,0.7539925847163667,0.5339323415813604

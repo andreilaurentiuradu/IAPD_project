@@ -1,21 +1,20 @@
 # Predictia performantei ofensive a jucatorilor
 
-## Scopul proiectului
+## Scop
 
-Proiectul analizeaza si estimeaza implicarea ofensiva a jucatorilor in meciuri de fotbal. Tinta este 1 daca un jucator inscrie un gol, ofera un assist sau are cel putin un sut pe poarta in meciul curent.
+Proiectul construieste un set de date la nivel de aparitie jucator-meci si estimeaza daca un jucator care a intrat pe teren va inregistra cel putin un gol, assist sau sut pe poarta. Tinta este binara si se bazeaza numai pe evenimentele meciului curent; predictorii folosesc informatii dinaintea meciului.
 
-## Date si surse
+## Surse si volum
 
-Statisticile la nivel de jucator-meci sunt extrase din FBref pentru sezonul 2023/24: Premier League, La Liga, Ligue 1, Bundesliga, Serie A, Champions League, Europa League si Conference League. Setul curent are 66.731 de randuri, 30 de coloane si 2.163 de meciuri.
+Statisticile FBref sunt colectate pentru sezonul 2023/24 in cinci ligi interne si trei competitii UEFA. Setul brut curent are 66.731 randuri si 30 coloane. Profilurile si istoricul absentelor Transfermarkt sunt folosite ca sursa auxiliara din repository-ul public football-datasets; potrivirea acopera 85,5% dintre aparitiile FBref.
 
-Istoricul de accidentari si absente raportate provine din setul football-datasets bazat pe Transfermarkt. Acesta este asociat cu FBref folosind numele si aliasurile jucatorilor; potrivirile incerte raman neasociate.
+## Analiza si modele
 
-## Analiza si predictori
+Setul curent de modelare are 62.439 aparitii si 420 caracteristici pre-meci. Sunt comparate un baseline de prevalenta, regresie logistica, padure aleatoare, Extra Trees si HistGradientBoosting. Selectia foloseste average precision pe patru fold-uri cronologice cu fereastra expansiva; testul walk-forward are cinci blocuri ulterioare. Pe testul actual, HistGradientBoosting obtine AP 0,534, recall 0,721, precision 0,427 si F1 0,537. Acestea sunt rezultate retrospective in sezonul 2023/24, nu predictii validate pentru un sezon viitor.
 
-Notebookul de modelare include explorarea distributiilor, comparatii intre competitii, o matrice de corelatii si doua modele baseline: regresie logistica si padure aleatoare. Evaluarea foloseste o impartire cronologica, cu cele mai recente 20% dintre datele distincte pastrate pentru test.
+## Rulare
 
-Predictorii folosesc statisticile din toate aparitiile anterioare ale jucatorului, fara meciul curent. Sunt incluse competitia, adversarul, media istorica a minutelor ca estimare pre-meci si indicatori construiti din absentele Transfermarkt raportate anterior meciului.
-
-## Limite
-
-Tinta este un indicator al implicarii ofensive, nu o masura completa a creatiei sau a calitatii jocului. Datele Transfermarkt pot fi incomplete, iar absenta unei inregistrari nu confirma ca jucatorul era apt. Datasetul FBref contine jucatorii care au avut minute jucate, astfel ca modelul estimeaza performanta conditionat de aparitie. Minutele estimate provin din istoricul jucatorului si nu din primul 11 confirmat.
+- Colectare si pregatire date: `extraction/data_scraper.ipynb`
+- Modelare: `python analysis/run_modeling.py`
+- Analiza erorilor: `python analysis/error_analysis.py`
+- Documentatie completa: `docs/README.md`
