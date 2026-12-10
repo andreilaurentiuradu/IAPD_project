@@ -113,16 +113,18 @@ def run_error_analysis(
 
     block_rows = []
     if "walk_forward_block" in frame.columns:
-        for block, group in frame.groupby("walk_forward_block", dropna=False, sort=True):
+        for _, group in frame.groupby("walk_forward_block", dropna=False, sort=True):
             block_rows.append({
-                "walk_forward_block": int(block),
+                # Read the block number from the typed column, not the untyped group key.
+                "walk_forward_block": int(group["walk_forward_block"].astype(int).iloc[0]),
                 "start_date": group["match_date"].min().date().isoformat(),
                 "end_date": group["match_date"].max().date().isoformat(),
                 **_metrics(group),
             })
     by_block = pd.DataFrame(block_rows)
 
-    probability_edges = np.linspace(0.0, 1.0, 11)
+    # A plain list of floats (not a NumPy array) matches the type pd.cut declares for bins.
+    probability_edges = np.linspace(0.0, 1.0, 11).tolist()
     probability_labels = [
         f"{probability_edges[i]:.1f}-{probability_edges[i + 1]:.1f}"
         for i in range(len(probability_edges) - 1)

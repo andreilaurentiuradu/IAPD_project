@@ -2,19 +2,19 @@
 
 ## Scop
 
-Proiectul construieste un set de date la nivel de aparitie jucator-meci si estimeaza daca un jucator care a intrat pe teren va inregistra cel putin un gol, assist sau sut pe poarta. Tinta este binara si se bazeaza numai pe evenimentele meciului curent; predictorii folosesc informatii dinaintea meciului.
+In acest proiect am construit un set de date in care fiecare rand corespunde unui jucator si unui meci in care acesta a jucat. Pe baza lui estimam daca jucatorul va avea cel putin un gol, un assist sau un sut pe poarta in meciul respectiv. Tinta este binara si se calculeaza din evenimentele meciului, iar predictorii folosesc doar informatii cunoscute inainte de meci.
 
 ## Surse si volum
 
-Statisticile FBref sunt colectate pentru sezonul 2023/24 in cinci ligi interne si trei competitii UEFA. Setul brut curent are 66.731 randuri si 30 coloane. Profilurile si istoricul absentelor Transfermarkt sunt folosite ca sursa auxiliara din repository-ul public football-datasets; potrivirea acopera 85,5% dintre aparitiile FBref.
+Statisticile provin de pe FBref, pentru sezonul 2023/24, din cele cinci campionate mari si din cele trei competitii UEFA. Le extragem cu notebookul de colectare, iar setul brut are 66.731 de randuri si 30 de coloane. Ca sursa auxiliara folosim profilurile si istoricul de absente Transfermarkt, preluate de pe GitHub din compilatia publica a utilizatorului salimt. Potrivirea numelor acopera 85,5% din randurile FBref.
 
 ## Analiza si modele
 
-Setul curent de modelare are 62.439 aparitii si 420 caracteristici pre-meci. Sunt comparate un baseline de prevalenta, regresie logistica, padure aleatoare, Extra Trees si HistGradientBoosting. Selectia foloseste average precision pe patru fold-uri cronologice cu fereastra expansiva; testul walk-forward are cinci blocuri ulterioare. Pe testul actual, HistGradientBoosting obtine AP 0,534, recall 0,721, precision 0,427 si F1 0,537. Acestea sunt rezultate retrospective in sezonul 2023/24, nu predictii validate pentru un sezon viitor.
+Dupa construirea caracteristicilor raman 62.439 de randuri si 420 de predictori. Comparam un model de referinta care prezice mereu rata medie, regresia logistica, Random Forest, Extra Trees si HistGradientBoosting. Modelul este ales dupa average precision pe patru ferestre de validare in ordine cronologica, iar testul final acopera ultimele saptamani ale sezonului si este parcurs in cinci blocuri. Pe test, HistGradientBoosting obtine AP 0,534, recall 0,721, precision 0,427 si F1 0,537. Rezultatele sunt obtinute retrospectiv, in acelasi sezon.
 
 ## Rulare
 
-- Colectare si pregatire date: `extraction/data_scraper.ipynb`
-- Modelare: `python analysis/run_modeling.py`
-- Analiza erorilor: `python analysis/error_analysis.py`
-- Documentatie completa: `docs/README.md`
+* Colectarea datelor: `extraction/data_scraper.ipynb`
+* Modelarea: `python analysis/run_modeling.py`
+* Analiza erorilor: `python analysis/error_analysis.py`
+* Documentatia completa: `docs/README.md`

@@ -1,41 +1,28 @@
 # Predictia performantei ofensive a jucatorilor
 
-Proiect IAPD (UNSTPB, 2026-2027) - Andrei-Laurentiu Radu.
+Proiect IAPD realizat de Andrei-Laurentiu Radu.
 
-Proiect de analiza a datelor de fotbal la nivel de aparitie jucator-meci. Scopul este estimarea implicarii ofensive a jucatorilor care au intrat pe teren, folosind doar informatii disponibile inaintea meciului.
-
-## Intrebarea proiectului
-
-Pentru fiecare aparitie, modelul estimeaza daca jucatorul va inregistra cel putin un gol, assist sau sut pe poarta. Tinta este binara si reprezinta un indicator operational al implicarii ofensive, nu o masura completa a creatiei sau calitatii jocului.
+Pentru fiecare jucator care intra pe teren vrem sa estimam, folosind doar informatii disponibile inainte de meci, daca va marca, va da un assist sau va avea cel putin un sut pe poarta. Fiecare rand din date corespunde unui jucator si unui meci in care acesta a jucat, iar tinta este 1 daca apare cel putin unul dintre aceste evenimente. Am ales o tinta simpla, usor de verificat, care nu acopera totusi pasele decisive fara assist sau ocaziile create.
 
 ## Date
 
-- **FBref (sursa principala, extragere proprie):** sezonul 2023/24, cinci ligi interne (Premier League, La Liga, Ligue 1, Bundesliga, Serie A) si Champions League, Europa League, Conference League. Notebookul `extraction/data_scraper.ipynb` parcurge programul competitiilor si extrage raportul fiecaruia dintre cele 2.163 de meciuri. Setul brut are **66.731 randuri** si **30 coloane**.
-- **Transfermarkt (sursa auxiliara):** profiluri si istoric de absente din compilatia publica [`football-datasets`](https://github.com/salimt/football-datasets), legate de FBref prin potrivirea numelor (85,5% din aparitii). Sunt folosite doar 4 indicatori de absenta; ablatia din notebookul de modelare arata ca, fara ei, AP pe test ramane 0,534 (diferenta sub 0,001), deci rezultatele nu depind de aceasta sursa.
-- **Setul final de modelare:** **62.439 aparitii**, **420 caracteristici pre-meci**, **220 zile distincte**, salvat in `data/processed/model_dataset.csv.gz`.
+Sursa principala este FBref. Notebookul `extraction/data_scraper.ipynb` parcurge programul sezonului 2023/24 pentru Premier League, La Liga, Ligue 1, Bundesliga, Serie A, Champions League, Europa League si Conference League si descarca raportul fiecaruia dintre cele 2.163 de meciuri. Rezulta 66.731 de randuri cu 30 de coloane, salvate in `data/raw/fbref/`.
 
-## Rezultate pe scurt
+Ca sursa auxiliara folosim profilurile si istoricul de absente Transfermarkt din [compilatia publica a utilizatorului salimt](https://github.com/salimt/football-datasets). Jucatorii sunt legati de FBref prin potrivirea numelor, care acopera 85,5% din randuri. Din aceste date pastram doar 4 indicatori de absenta. Cand am reantrenat modelul fara ei, AP pe test a ramas 0,534, deci rezultatele nu depind de aceasta sursa.
 
-Cinci modele sunt comparate prin validare cronologica (4 fold-uri) si un test walk-forward in 5 blocuri (17 apr. - 2 iun. 2024). Modelul selectat, **HistGradientBoosting**, obtine pe test **AP 0,534** (baseline 0,267), **ROC AUC 0,754**, **recall 0,721**, **precision 0,427** si **F1 0,537**. Analiza erorilor arata mai multe false positives decat false negatives si probabilitati supraestimate.
+Setul final de modelare are 62.439 de randuri si 420 de caracteristici, acopera 220 de zile de meci si se afla in `data/processed/model_dataset.csv.gz`.
 
-## Structura repository-ului
+## Rezultate
 
-```text
-.
-|-- extraction/                 # crawling FBref + descarcare Transfermarkt, preprocesare
-|   `-- data_scraper.ipynb
-|-- analysis/                   # modele ML, evaluare si analiza erorilor
-|   |-- player_performance_modeling.ipynb
-|   |-- run_modeling.py
-|   `-- error_analysis.py
-|-- data/
-|   |-- raw/                    # date brute (FBref, Transfermarkt)
-|   `-- processed/              # setul final de modelare si rezultate
-|-- docs/                       # prezentarea Fazei 1, raport final, documentatie
-|-- Description.txt             # descrierea temei (Faza 0)
-|-- requirements.txt
-`-- README.md
-```
+Am comparat cinci modele: un model de referinta care prezice mereu rata medie, regresia logistica, Random Forest, Extra Trees si HistGradientBoosting. Evaluarea respecta ordinea cronologica, cu patru ferestre de validare si un test final intre 17 aprilie si 2 iunie 2024, parcurs in cinci blocuri. HistGradientBoosting a avut cel mai bun scor in validare si a obtinut pe test AP 0,534, fata de 0,267 pentru modelul de referinta. Recall este 0,721, precision 0,427, F1 0,537, iar ROC AUC 0,754. Analiza erorilor arata ca modelul greseste mai ales prin alarme false si ca probabilitatile lui sunt in general prea mari.
+
+## Structura
+
+* `extraction/` contine notebookul de colectare si preprocesare a datelor.
+* `analysis/` contine notebookul de modelare, scriptul `run_modeling.py`, care il ruleaza din terminal, si `error_analysis.py`, care genereaza analiza erorilor.
+* `data/raw/` contine datele brute FBref si Transfermarkt, iar `data/processed/` setul final si rezultatele.
+* `docs/` contine prezentarea din Faza 1, raportul final in format Word si PDF si documentatia tehnica.
+* `Description.txt` descrie tema, iar `requirements.txt` listeaza pachetele necesare.
 
 ## Rulare
 
@@ -43,38 +30,20 @@ Cinci modele sunt comparate prin validare cronologica (4 fold-uri) si un test wa
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-
-# Optional: refacerea extragerii (cateva ore la prima rulare; datele brute sunt deja in data/raw/)
-#   deschide extraction/data_scraper.ipynb si ruleaza toate celulele
-
-# Modelare, rezultate, analiza erorilor si ablatie (~5 minute)
 python analysis/run_modeling.py
-
-# Doar rapoartele de erori, daca data/processed/test_predictions.csv exista deja
-python analysis/error_analysis.py
 ```
 
-Pentru rulare interactiva, deschide `analysis/player_performance_modeling.ipynb` cu kernelul din `.venv` si foloseste *Run All*. Rezultatele sunt deterministe (`random_state=42`).
+Ultima comanda reface modelarea, analiza erorilor si ablatia in aproximativ 5 minute. Rezultatele sunt deterministe, pentru ca toate modelele folosesc `random_state=42`. Datele brute sunt deja incluse, asa ca extragerea nu trebuie refacuta. Daca este nevoie, se ruleaza `extraction/data_scraper.ipynb`, iar prima rulare dureaza cateva ore din cauza pauzelor dintre cereri. Cand `data/processed/test_predictions.csv` exista deja, rapoartele de erori se pot regenera separat cu `python analysis/error_analysis.py`.
+
+Notebookul `analysis/player_performance_modeling.ipynb` poate fi rulat si interactiv, cu kernelul din `.venv`.
 
 ## Livrabile
 
-| Faza | Livrabil |
-|---|---|
-| Faza 0 - tema | [Description.txt](Description.txt) |
-| Faza 1 - intermediara | [Prezentare (PPTX)](docs/phase1_iapd.pptx) |
-| Faza 2 - raport (max. 10 pagini) | [Raport (DOCX)](docs/final_report.docx) \| [PDF](docs/final_report.pdf) |
-| Documentatie | [Documentatie tehnica si metodologie](docs/README.md) |
+* Descrierea temei (Faza 0): [Description.txt](Description.txt)
+* Prezentarea intermediara (Faza 1): [docs/phase1_iapd.pptx](docs/phase1_iapd.pptx)
+* Raportul final (Faza 2): [PDF](docs/final_report.pdf) si [Word](docs/final_report.docx)
+* Documentatia tehnica: [docs/README.md](docs/README.md)
 
-## Corespondenta cu cerintele cursului
+## Cerintele cursului
 
-| Cerinta | Unde se gaseste |
-|---|---|
-| Set de date propriu, extras din surse online, 1.000+ randuri, 10+ caracteristici | `extraction/data_scraper.ipynb` -> `data/raw/fbref/` (66.731 randuri, 30 coloane); setul final are 420 caracteristici |
-| Analize intentionate si minimum 2 modele de baza | Faza 1: regresie logistica si Random Forest; final: 5 modele, inclusiv baseline de prevalenta |
-| EDA | Sectiunea 3 din notebookul de modelare, notebookul de extragere, raport sectiunea 5 |
-| Predictii si comparatia modelelor | Sectiunile 6-7 din notebook, `data/processed/model_comparison.csv` |
-| Analiza erorilor | Sectiunea 8 din notebook, `analysis/error_analysis.py`, `data/processed/error_*.csv` |
-| Raport tip articol (max. 10 pagini) | `docs/final_report.pdf`: Rezumat, Introducere, Lucrari similare, Metodologie, Rezultate, Discutii, Concluzii, Bibliografie |
-| Structura GitHub | `extraction/`, `analysis/`, `data/` (raw + processed), `docs/` (prezentarea Fazei 1 + raport Word/PDF) |
-
-Detalii despre campuri, caracteristici, split-ul temporal, rezultate si limitari sunt in [docs/README.md](docs/README.md).
+Setul de date este extras in cadrul proiectului din surse online si depaseste pragul de 1.000 de randuri si 10 caracteristici. In Faza 1 am propus regresia logistica si Random Forest ca modele de baza, iar in varianta finala am comparat cinci modele. Explorarea datelor se afla in sectiunea 3 a notebookului de modelare si in notebookul de extragere, comparatia modelelor in sectiunile 6 si 7, iar analiza erorilor in sectiunea 8 si in `analysis/error_analysis.py`. Raportul final are 10 pagini si urmeaza structura unui articol stiintific, de la rezumat pana la bibliografie.
